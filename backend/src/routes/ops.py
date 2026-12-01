@@ -25,7 +25,8 @@ def health():
 def workflow():
     return {
         "project": contract.SLUG, "title": contract.TITLE, "method": contract.METHOD,
-        "team": contract.TEAM, "workflow": contract.WORKFLOW, "downstream": contract.DOWNSTREAM,
+        "team": contract.TEAM, "workflow": contract.WORKFLOW, "comparison": contract.COMPARISON,
+        "downstream": contract.DOWNSTREAM,
         "resource": f"/api/{contract.RESOURCE}", "sample_file": contract.SAMPLE_FILE,
         "observation": contract.Observation.model_json_schema(),
         "parameters": contract.Parameters.model_json_schema(),

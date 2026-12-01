@@ -31,6 +31,17 @@ curl --fail http://127.0.0.1:18236/api/workflow
 6. 审核员向 `PUT /api/runs/{id}/review` 写入 `approve` 或 `reject` 及说明。
 7. 下游从 `GET /api/runs/{id}/release` 取带输入 SHA-256 的发布清单，并从同前缀的 `release.csv` 获取观测级或特征级交付。
 
+## 早晚班对比
+
+同一套档表可比较早班与晚班。早班训练样本拟合档界，晚班留出样本只保留旧档笔数，因此新档界可能切穿某个旧档。
+
+1. 审核员用 `POST /api/band-tables` 登记可复用档表：`name`、`boundaries`（旧档界，严格递增），可带已批准早班运行的 `source_run_id` 以核对档界。
+2. 分析员用 `POST /api/comparisons` 提交 `name`、`table_id`、`training_dataset_id`（早班样本）、可选 `parameters.bins`，以及 `booked.old_bin_counts`（晚班留出样本在各旧档的笔数）。重复请求复用 `Idempotency-Key`。
+3. 只有每个新档在两班都达标（占比 ≥ 0.05）才签发交接单。旧档跨界时，按所有可能拆法取最坏情况：某新档可能分不到任何留出读数，则其晚班占比下限为 0，不签发。`GET /api/comparisons/{id}/handoff` 可回读各新档的占比范围 `late_ranges`（`min_count`/`max_count`/`min_share`/`max_share`）。
+4. 晚班每补传一条原读数到 `POST /api/comparisons/{id}/readings`，对应旧档的 `outstanding` 就扣一笔，各档占比范围随之收窄。同一 `id` 重试只存一次，不会重复抵扣；同一 `id` 改值返回 `reading_conflict`。
+5. 晚到记录若使任一旧档超出留出笔数（`received > booked`），已签交接单仍可经 `GET /api/comparisons/{id}/handoff` 查阅，但档表转为 `suspended`，`POST /api/comparisons` 在恢复前返回 `table_suspended`。
+6. 整班留出读数补齐后（每个旧档 `received ≥ booked`），审核员用 `POST /api/comparisons/{id}/verify` 对全量读数复验；复验达标才把档表恢复为 `active`，否则保持 `suspended`。
+
 登录请求样例
 
 ```bash
